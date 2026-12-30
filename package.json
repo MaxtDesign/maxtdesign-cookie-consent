@@ -1,6 +1,6 @@
 {
   "name": "maxtdesign-cookie-consent",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Build tools for MaxtDesign Cookie Consent",
   "private": true,
   "scripts": {
@@ -13,7 +13,8 @@
     "validate": "node tools/validate-size.js",
     "build:zip": "npm run build && php -d extension=zip bin/build-zip.php",
     "phpstan": "php -d memory_limit=2G phpstan.phar analyse",
-    "test": "node tests/country-consent.cjs && node tools/validate-size.js && php tests/performance-validation.php && php tests/functional-tests.php",
+    "test": "node tests/country-consent.cjs && php tests/country-default-test.php && node tools/validate-size.js && php tests/performance-validation.php && php tests/functional-tests.php",
+    "test:browser": "node tests/country-browser.cjs",
     "test:performance": "php tests/performance-validation.php",
     "test:functional": "php tests/functional-tests.php",
     "prepare-svn": "node -e \"require('child_process').execSync(process.platform==='win32'?'powershell -NoProfile -File tools/prepare-svn.ps1':'bash tools/prepare-svn.sh',{stdio:'inherit'})\"",

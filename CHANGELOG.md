@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.11.1] - Unreleased
+
+### Fixed
+- With a country policy endpoint (`mdcc_country_endpoint`), the runtime no longer sends a denied `gtag('consent','update')` while the lookup is pending. That update ended Google's `wait_for_update` window, so the first page view on every page left as refused (`gcs=G100`) even when the answer allowed measurement. The runtime now sends one update when the answer, an error or the timeout arrives.
+- `wait_for_update` is 2500 ms when an endpoint is set: the earlier 500 ms for the runtime to load plus the lookup's own 2000 ms limit. It stays 500 ms otherwise.
+- If the inline Consent Mode default is switched off or filtered to a grant, the runtime still denies immediately while the lookup is pending.
+
 ## [1.10.0] - Unreleased
 
 Ships together with the never-released 1.9.0 extensibility work (below). The default behavior is unchanged: the new **Consent Model** setting defaults to *Opt-in everywhere*, so existing sites upgrade with no change until the owner opts in.

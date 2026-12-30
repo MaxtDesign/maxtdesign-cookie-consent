@@ -1,5 +1,23 @@
 # STATE: maxtdesign-cookie-consent
 
+## 2026-12-30: country lookup timing fix (1.11.1, not released)
+
+Branch `fix/consent-country-timing`, cut from `feat/country-gpc-consent` (1.11.0). The PHP, JS and CSS of 1.11.0 match
+Maxt Offroad production; the source is committed, so "uncommitted" below is history.
+
+- Bug: with `mdcc_country_endpoint` set, the runtime sent a denied consent update before the lookup answered. That ended Google's
+  `wait_for_update`, so the first page view on every page left as `G100`, also in the United States.
+- Fix: silent while pending, one update when the answer, an error or the timeout arrives. `wait_for_update` is 2500 ms with an
+  endpoint (500 runtime + 2000 lookup limit), 500 without.
+- `window.mdccDenied` is printed only when the inline default, after its filter, denies all four signals. Without it the runtime
+  denies at once, as 1.11.0 did. So a page with the default switched off still fails closed.
+- Decided: the answer is not remembered for the tab. The lookup adds about 70 ms and the tag now waits for it; a remembered
+  "none" could grant after a visitor moves to an opt-in country, and it would write to the device before a choice.
+- Known limit: the wait starts when gtag.js runs. If the answer lands after it ends but inside the lookup's 2000 ms, that page view
+  is `G100` and later hits are `G111`.
+- Tests: `npm test`, and `npm run test:browser -- <saved gtag.js>` (real Google tag, every hit blocked; 1.11.0 fails its 3 US cases).
+- Open: release, and merging with `feat/popup-design-system`, which also still says 1.11.0. Cody decides both.
+
 ## September25 production release amendment
 
 Owner approved and exact1.11.0 artifacts are now live on MaxtOffroad, alongside

@@ -51,6 +51,19 @@ class MDCC_Consent_Manager {
     const MODEL_OPTOUT = 'optout';
 
     /**
+     * How long Google tags hold their first hit for a consent update, in ms.
+     *
+     * 500 is enough for the runtime alone to load. With a country endpoint the
+     * answer also has to arrive, so the lookup's own 2000 ms limit (xhr.timeout
+     * in consent-runtime.js) is added. This is a ceiling: the update ends the
+     * wait as soon as the answer, an error or the timeout comes in.
+     *
+     * @since 1.11.1
+     */
+    const WAIT_MS         = 500;
+    const WAIT_COUNTRY_MS = 2500;
+
+    /**
      * Get instance
      *
      * @return MDCC_Consent_Manager
@@ -249,10 +262,12 @@ class MDCC_Consent_Manager {
      *
      * Only injects if the 'gcm_inject_default' setting is enabled (default: true).
      * Priority 1 on wp_head ensures this runs before tracking scripts.
-     * wait_for_update gives consent-runtime.js 500ms to load and call 'update'.
+     * wait_for_update gives consent-runtime.js time to load and call 'update'
+     * (WAIT_MS, or WAIT_COUNTRY_MS when a country lookup has to answer first).
      *
      * @since 1.7.1
      * @since 1.10.0 Region-aware: emits per-model default commands.
+     * @since 1.11.1 Marks a denied default so the runtime can wait for the country.
      * @return void
      */
     public function inject_gcm_default() {
@@ -269,7 +284,9 @@ class MDCC_Consent_Manager {
             return;
         }
 
-        $model = self::get_consent_model();
+        $model    = self::get_consent_model();
+        $endpoint = self::country_endpoint();
+        $wait     = $endpoint ? self::WAIT_COUNTRY_MS : self::WAIT_MS;
 
         $denied = array(
             'analytics_storage'       => 'denied',
@@ -279,7 +296,7 @@ class MDCC_Consent_Manager {
             'security_storage'        => 'granted',
             'functionality_storage'   => 'granted',
             'personalization_storage' => 'denied',
-            'wait_for_update'         => 500,
+            'wait_for_update'         => $wait,
         );
 
         $granted = array(
@@ -290,12 +307,12 @@ class MDCC_Consent_Manager {
             'security_storage'        => 'granted',
             'functionality_storage'   => 'granted',
             'personalization_storage' => 'denied',
-            'wait_for_update'         => 500,
+            'wait_for_update'         => $wait,
         );
 
         // Ordered list of [state, region] pairs. The global (region-less)
         // command must come first; GCM applies the most specific region.
-        if (self::country_endpoint()) {
+        if ($endpoint) {
             $commands = array(array($denied, null));
         } elseif (self::MODEL_REGIONAL === $model) {
             $commands = array(
@@ -347,6 +364,14 @@ class MDCC_Consent_Manager {
             }
 
             $js .= 'gtag(\'consent\', \'default\', (navigator.globalPrivacyControl===true)?' . wp_json_encode($denied) . ':' . wp_json_encode($default_state) . ');' . "\n";
+
+            // Tell the runtime it may stay silent while the country is pending.
+            // Only when the filtered default really denies: if this default is
+            // switched off or filtered to a grant, the runtime denies at once.
+            $consent = array_intersect_key($default_state, array_flip(array('analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization')));
+            if ($endpoint && 4 === count($consent) && array('denied') === array_values(array_unique($consent))) {
+                $js .= "window.mdccDenied = 1;\n";
+            }
         }
 
         // wp_print_inline_script_tag (WP 5.7+) composes with CSP nonce plugins
@@ -472,6 +497,8 @@ class MDCC_Consent_Manager {
      * Optional same-origin, uncached policy endpoint supplied by a site adapter.
      * Returns JSON {mode:"none"|"optin"}; failures require explicit consent.
      * Never put visitor country in cacheable page markup. No lookup by default.
+     *
+     * @return string Root-relative path, or '' for none.
      */
     public static function country_endpoint() {
         $path = apply_filters('mdcc_country_endpoint', '');

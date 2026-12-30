@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/MaxtDesign
 Tags: cookie-consent, gdpr, google-consent-mode, ccpa, analytics
 Requires at least: 5.8
 Tested up to: 7.1
-Stable tag: 1.11.0
+Stable tag: 1.11.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -421,6 +421,11 @@ name predates the brand and WordPress.org does not support renaming accounts, so
 differ. Anything published under `slaacr` is ours.
 
 == Changelog ==
+
+= 1.11.1 =
+* Fixed: with a country policy endpoint, Google tags now wait for the country answer. Before, the first page view on every page left as refused, even for visitors the site does not ask for consent.
+* With an endpoint, wait_for_update is 2500 ms (the 500 ms the runtime had, plus the lookup's 2000 ms limit). Unknown, failed and slow answers still deny.
+* No change for sites without a country policy endpoint.
 
 = 1.11.0 =
 * Global Privacy Control takes precedence over saved grants and consent actions.
