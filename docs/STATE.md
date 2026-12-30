@@ -1,6 +1,12 @@
 # STATE: maxtdesign-cookie-consent
 
-## 2026-12-30: country lookup timing fix (1.11.1, not released)
+## 2026-12-30: country lookup timing fix (1.11.1, live on Maxt Offroad only)
+
+- **Maxt Offroad production runs `b5b43872`** (1.11.1) since 2026-12-30, on the owner's approval. Its staging runs `98386ad`
+  (`chore/consent-timing-on-popup-design`: the same fix merged with `feat/popup-design-system`).
+- **This branch is not merged to `main`**, and 1.11.1 is not on wordpress.org. Commits after `b5b43872` here are documents only.
+- Checked on production 2026-12-30 with every Google host blocked: first view in the US `G111`; privacy signal, saved decline,
+  slow answer and opt-in answer `G100`; an event after a decline `G100`; a page served from the page cache behaves the same.
 
 Branch `fix/consent-country-timing`, cut from `feat/country-gpc-consent` (1.11.0). The PHP, JS and CSS of 1.11.0 match
 Maxt Offroad production; the source is committed, so "uncommitted" below is history.
@@ -13,15 +19,17 @@ Maxt Offroad production; the source is committed, so "uncommitted" below is hist
   denies as soon as it loads, as 1.11.0 did. The same if a grant is already in `window.dataLayer`.
 - Known limit: a grant another script makes later, through a GTM template or in a renamed data layer is not seen until the answer
   (2 s at most). 1.11.0 had already sent its denial by then.
-- Open, same in 1.11.0: with an endpoint and the inline default switched off or filtered to a grant, Google can send a granted hit
-  before the footer runtime loads. Closing it means always printing the denied default with an endpoint, over the owner's setting.
+- **Open, agreed, not started: always start as denied when a country lookup is set.** Same in 1.11.0: with an endpoint and the
+  inline default switched off or filtered to a grant, Google can send a granted hit before the footer runtime loads. The change is
+  to print the denied default whenever `mdcc_country_endpoint` is set, over the site's own setting. Build it as a separate change
+  with its own review. Maxt Offroad is not exposed today: its default is on and denies all four signals.
 - Decided: the answer is not remembered for the tab. The lookup adds about 70 ms and the tag now waits for it; a remembered
   "none" could grant after a visitor moves to an opt-in country, and it would write to the device before a choice.
 - Known limit: the wait starts when gtag.js runs. If the answer lands after it ends but inside the lookup's 2000 ms, that page view
   is `G100` and later hits are `G111`.
 - Cost of waiting: a visitor who leaves before the answer (about 70 ms, 2 s at worst) sends no page view. 1.11.0 sent a refused one.
 - Tests: `npm test`, and `npm run test:browser -- <saved gtag.js>` (real Google tag, every hit blocked; 1.11.0 fails 13 of 18).
-- Open: release, and merging with `feat/popup-design-system`, which also still says 1.11.0. The owner decides both.
+- Open: general release, and merging this branch and `feat/popup-design-system` (still 1.11.0) to `main`. The owner decides both.
 
 ## September25 production release amendment
 
