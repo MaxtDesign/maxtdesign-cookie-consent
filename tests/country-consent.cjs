@@ -89,6 +89,8 @@ for (const suffix of ['', '.min']) {
             t.answer('{"mode":"optin"}');same(t,[deny,deny],'and stays denied in an opt-in country');
         }
     }
+    const loop={analytics_storage:'granted'};loop.self=loop;const odd=boot(file,{layer:[own,['consent','update',loop]]});
+    same(odd,[deny],'an unreadable consent entry: denied at once');check(!!odd.request,'and the lookup still runs');
     const choice=boot(file);choice.api.declineAll();same(choice,[deny],'decline while pending is sent at once');
     choice.answer('{"mode":"none"}');check(!updates(choice).includes(granted),'a US answer never overrides a decline');
     const reset=boot(file,{stored:{analytics:true,ads:true}});reset.api.reset();same(reset,[granted,deny],'reset revokes at once, before the answer');

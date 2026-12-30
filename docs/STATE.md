@@ -10,7 +10,9 @@ Maxt Offroad production; the source is committed, so "uncommitted" below is hist
 - Fix: silent while pending, one update when the answer, an error or the timeout arrives. `wait_for_update` is 2500 ms with an
   endpoint (500 runtime + 2000 lookup limit), 500 without.
 - `window.mdccDenied` is printed only when the inline default, after its filter, denies all four signals. Without it the runtime
-  denies as soon as it loads, as 1.11.0 did. The same if another script on the page granted consent first.
+  denies as soon as it loads, as 1.11.0 did. The same if a grant is already in `window.dataLayer`.
+- Known limit: a grant another script makes later, through a GTM template or in a renamed data layer is not seen until the answer
+  (2 s at most). 1.11.0 had already sent its denial by then.
 - Open, same in 1.11.0: with an endpoint and the inline default switched off or filtered to a grant, Google can send a granted hit
   before the footer runtime loads. Closing it means always printing the denied default with an endpoint, over the owner's setting.
 - Decided: the answer is not remembered for the tab. The lookup adds about 70 ms and the tag now waits for it; a remembered
@@ -18,7 +20,7 @@ Maxt Offroad production; the source is committed, so "uncommitted" below is hist
 - Known limit: the wait starts when gtag.js runs. If the answer lands after it ends but inside the lookup's 2000 ms, that page view
   is `G100` and later hits are `G111`.
 - Cost of waiting: a visitor who leaves before the answer (about 70 ms, 2 s at worst) sends no page view. 1.11.0 sent a refused one.
-- Tests: `npm test`, and `npm run test:browser -- <saved gtag.js>` (real Google tag, every hit blocked; 1.11.0 fails its 3 US cases).
+- Tests: `npm test`, and `npm run test:browser -- <saved gtag.js>` (real Google tag, every hit blocked; 1.11.0 fails 13 of 18).
 - Open: release, and merging with `feat/popup-design-system`, which also still says 1.11.0. The owner decides both.
 
 ## September25 production release amendment
