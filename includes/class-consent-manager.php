@@ -498,7 +498,8 @@ class MDCC_Consent_Manager {
      * Returns JSON {mode:"none"|"optin"}; failures require explicit consent.
      * Never put visitor country in cacheable page markup. No lookup by default.
      *
-     * @return string Root-relative path, or '' for none.
+     * @since 1.11.0
+     * @return string Root-relative path, or '' when no endpoint is configured.
      */
     public static function country_endpoint() {
         $path = apply_filters('mdcc_country_endpoint', '');
