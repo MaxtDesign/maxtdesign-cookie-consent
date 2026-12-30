@@ -1,9 +1,9 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let checks = 0;
 function check(value, message) { assert(value, message); checks++; }
-function boot(file, {mode='regional', stored=null, gpc=false, endpoint='/mxo-consent-region/', blocked=false, denied=true, xhrThrows=false}={}) {
+function boot(file, {mode='regional', stored=null, gpc=false, endpoint='/mxo-consent-region/', blocked=false, denied=true, xhrThrows=false, layer}={}) {
     let saved = stored && JSON.stringify(stored), request, calls=[], ready=0, events=[];
-    const win = {navigator:{globalPrivacyControl:gpc}, mdccDenied:denied?1:undefined, mdccConfig:{storageKey:'test',consentModel:mode,countryEndpoint:endpoint,consentApi:true}, wp_set_consent:(...v)=>calls.push(v)};
+    const win = {navigator:{globalPrivacyControl:gpc}, mdccDenied:denied===true?1:denied, dataLayer:layer, mdccConfig:{storageKey:'test',consentModel:mode,countryEndpoint:endpoint,consentApi:true}, wp_set_consent:(...v)=>calls.push(v)};
     const doc = {cookie:'',dispatchEvent:e=>events.push(e.detail)};
     const context = {window:win, document:doc, console, Intl, CustomEvent:function(t,o){this.detail=o.detail;}, gtag:(...v)=>calls.push(v),localStorage:{getItem:()=>saved,setItem:(k,v)=>{if(blocked)throw Error();saved=v;},removeItem:()=>{saved=null;}},XMLHttpRequest:function(){if(xhrThrows)throw Error();request=this;this.open=(...args)=>{this.args=args;};this.send=()=>{};this.getResponseHeader=()=>this.mime||'application/json';}};
     vm.runInNewContext(fs.readFileSync(file,'utf8'),context);
@@ -79,6 +79,16 @@ for (const suffix of ['', '.min']) {
     same(boot(file,{xhrThrows:true}),[deny],'lookup cannot start: denied at once');
     const unmarked=boot(file,{denied:false});same(unmarked,[deny],'no denied default on the page: denied at once');
     unmarked.answer('{"mode":"none"}');same(unmarked,[deny,granted],'no denied default on the page: then the answer');
+    same(boot(file,{denied:{id:'mdccDenied'}}),[deny],'an element named mdccDenied does not count');
+    const own=['consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',security_storage:'granted',functionality_storage:'granted',wait_for_update:2500}];
+    same(boot(file,{layer:[null,'x',{event:'gtm.js'},['js',new Date()],own,['consent','update']]}),[],'our own default is not mistaken for a grant');
+    for (const signal of ['analytics_storage','ad_storage','ad_user_data','ad_personalization']) {
+        for (const command of ['default','update']) {
+            const t=boot(file,{layer:[own,['consent',command,{[signal]:'granted'}]]});
+            same(t,[deny],'another script granted '+signal+' by '+command+': denied at once');
+            t.answer('{"mode":"optin"}');same(t,[deny,deny],'and stays denied in an opt-in country');
+        }
+    }
     const choice=boot(file);choice.api.declineAll();same(choice,[deny],'decline while pending is sent at once');
     choice.answer('{"mode":"none"}');check(!updates(choice).includes(granted),'a US answer never overrides a decline');
     const reset=boot(file,{stored:{analytics:true,ads:true}});reset.api.reset();same(reset,[granted,deny],'reset revokes at once, before the answer');

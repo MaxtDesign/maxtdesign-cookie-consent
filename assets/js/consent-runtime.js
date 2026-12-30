@@ -114,10 +114,6 @@
         if (bannerModeMemo === undefined) {
             if (MODEL === 'optin') {
                 bannerModeMemo = 'optin';
-            } else if (window.navigator && window.navigator.globalPrivacyControl === true) {
-                // Global Privacy Control is a legally recognised opt-out signal
-                // (CCPA/CPRA, Colorado, etc.): never imply consent for these visitors.
-                bannerModeMemo = 'optin';
             } else if (MODEL === 'optout') {
                 bannerModeMemo = 'optout';
             } else {
@@ -465,6 +461,16 @@
         }
     };
 
+    // May the runtime stay silent while the country is pending? Only when the
+    // page's inline default denied all four signals (window.mdccDenied, set by
+    // inject_gcm_default) and nothing else on the page has granted one since.
+    // Exactly 1: an element with that id must not count.
+    function deniedSoFar() {
+        return window.mdccDenied === 1 && ![].some.call(window.dataLayer || [], function (entry) {
+            return entry && entry[0] === 'consent' && /"a\w+":"g/.test(JSON.stringify(entry[2]));
+        });
+    }
+
     function init() {
         // Only fire gtag('consent', 'update', ...) if the user has previously
         // made a choice. On a first-time visit there is no stored state, so we
@@ -501,14 +507,13 @@
             // Regional model, browser says opt-in, no choice yet: deny in GCM
             // as well. Google's region default is IP-based and may have
             // granted (VPN, travel); the stricter of the two signals wins.
-            // Under 'optin' the inline default is already denied, so this
+            // Under 'optin' without an endpoint the default is already denied, so this
             // path is skipped to keep 1.9.x behavior byte-identical.
             //
             // Country lookup pending: any update, even a denied one, ends
             // Google's wait_for_update window and sends the first page view as
-            // refused. window.mdccDenied says the inline default already
-            // denies, so stay silent; resolveCountry() sends the one update.
-            if (!endpoint || !window.mdccDenied) {
+            // refused. Stay silent; resolveCountry() sends the one update.
+            if (!endpoint || !deniedSoFar()) {
                 updateGCM({ analytics: false, ads: false });
             }
             syncConsentAPI({ analytics: false, ads: false });

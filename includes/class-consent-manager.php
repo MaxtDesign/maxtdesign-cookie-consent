@@ -51,16 +51,19 @@ class MDCC_Consent_Manager {
     const MODEL_OPTOUT = 'optout';
 
     /**
-     * How long Google tags hold their first hit for a consent update, in ms.
-     *
-     * 500 is enough for the runtime alone to load. With a country endpoint the
-     * answer also has to arrive, so the lookup's own 2000 ms limit (xhr.timeout
-     * in consent-runtime.js) is added. This is a ceiling: the update ends the
-     * wait as soon as the answer, an error or the timeout comes in.
+     * How long Google tags hold their first hit, in ms, while the runtime loads.
      *
      * @since 1.11.1
      */
-    const WAIT_MS         = 500;
+    const WAIT_MS = 500;
+
+    /**
+     * The same wait with a country endpoint: WAIT_MS plus the lookup's own limit
+     * (xhr.timeout in consent-runtime.js). A ceiling, not a delay: the update
+     * ends it as soon as the answer, an error or the timeout comes in.
+     *
+     * @since 1.11.1
+     */
     const WAIT_COUNTRY_MS = 2500;
 
     /**
@@ -345,7 +348,8 @@ class MDCC_Consent_Manager {
              * the second argument will override both commands.
              *
              * Return an associative array of GCM signals ('granted'/'denied');
-             * keep the int 'wait_for_update' (ms). Do not add a 'region' key;
+             * keep the int 'wait_for_update' (ms) as passed: with a country
+             * endpoint it covers the lookup. Do not add a 'region' key;
              * it is applied after filtering. Runs synchronously on wp_head at
              * priority 1 before any tracking; do NOT perform async work here.
              *
@@ -367,7 +371,7 @@ class MDCC_Consent_Manager {
 
             // Tell the runtime it may stay silent while the country is pending.
             // Only when the filtered default really denies: if this default is
-            // switched off or filtered to a grant, the runtime denies at once.
+            // switched off or filtered to a grant, the runtime denies on load.
             $consent = array_intersect_key($default_state, array_flip(array('analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization')));
             if ($endpoint && 4 === count($consent) && array('denied') === array_values(array_unique($consent))) {
                 $js .= "window.mdccDenied = 1;\n";
