@@ -169,6 +169,7 @@ const save = (v) => `localStorage.setItem('mdcc_consent', '{"analytics":${v},"ad
 const GPC = `Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });`;
 
 // first: gcs of the first page view. all: every gcs value allowed on the page.
+// updates: the consent updates sent; default is one, matching `first`.
 const CASES = [
   { name: 'US answer, 70 ms', region: json(US, { delay: 70 }), first: 'G111', all: ['G111'] },
   { name: 'US answer, 1500 ms', region: json(US, { delay: 1500 }), first: 'G111', all: ['G111'] },
@@ -181,12 +182,13 @@ const CASES = [
   { name: 'malformed: not JSON', region: json('<html>'), first: 'G100', all: ['G100'] },
   { name: 'malformed: JSON sent as HTML', region: { type: 'text/html', body: US }, first: 'G100', all: ['G100'] },
   { name: 'malformed: unknown mode', region: json('{"mode":"optout"}'), first: 'G100', all: ['G100'] },
-  { name: 'runtime never loads', region: json(US), noRuntime: true, first: 'G100', all: ['G100'] },
+  { name: 'runtime never loads', region: json(US), noRuntime: true, first: 'G100', all: ['G100'], updates: '' },
   { name: 'GPC in the US', region: json(US), init: GPC, first: 'G100', all: ['G100'], lookups: 0 },
   { name: 'GPC over a saved grant', region: json(US), init: GPC + save(true), first: 'G100', all: ['G100'], lookups: 0 },
   { name: 'saved decline in the US', region: json(US), init: save(false), first: 'G100', all: ['G100'], lookups: 0 },
   { name: 'saved grant in the EU', region: json(EU), init: save(true), first: 'G111', all: ['G111'], lookups: 0 },
-  { name: 'EU visitor accepts', region: json(EU), act: { after: 2000, run: 'mdccConsent.acceptAll()' }, first: 'G100', all: ['G100', 'G111'], grantedAfter: 2000 }
+  { name: 'US visitor declines', region: json(US), act: { after: 2000, run: "mdccConsent.declineAll(); gtag('event', 'after_decline')" }, first: 'G111', all: ['G100', 'G111'], updates: 'granted,denied', last: 'after_decline G100' },
+  { name: 'EU visitor accepts', region: json(EU), act: { after: 2000, run: 'mdccConsent.acceptAll()' }, first: 'G100', all: ['G100', 'G111'], updates: 'denied,granted', grantedAfter: 2000 }
 ];
 
 (async () => {
@@ -196,9 +198,9 @@ const CASES = [
   const browser = await launch(['127.0.0.1']);
   let failed = 0;
   try {
-    // Four at a time: enough to finish quickly without starving the timers.
+    // Six at a time: enough to finish quickly without starving the timers.
     const queue = CASES.slice();
-    await Promise.all(Array.from({ length: 4 }, async () => {
+    await Promise.all(Array.from({ length: 6 }, async () => {
       for (let c = queue.shift(); c; c = queue.shift()) {
         const r = await visit(browser, {
           url: origin + '/', init: c.init, act: c.act, settle: 5500,
@@ -219,6 +221,10 @@ const CASES = [
         if (!views[0] || views[0].gcs !== c.first) problems.push('first page view ' + (views[0] && views[0].gcs));
         if (r.hits.some((h) => !c.all.includes(h.gcs))) problems.push('unexpected consent state');
         if (c.grantedAfter && r.hits.some((h) => h.gcs === 'G111' && h.at < c.grantedAfter)) problems.push('granted before the choice');
+        // An event from before the decline may still leave as granted: gtag.js batches for about 5 s.
+        if (c.last && !r.hits.some((h) => `${h.event} ${h.gcs}` === c.last)) problems.push('expected ' + c.last);
+        const updates = c.updates === undefined ? (c.first === 'G111' ? 'granted' : 'denied') : c.updates;
+        if (String(r.updates) !== updates) problems.push('expected updates [' + updates + ']');
         if (c.lookups !== undefined && r.lookups !== c.lookups) problems.push(r.lookups + ' lookups');
         if (problems.length) failed++;
         console.log(`${problems.length ? 'FAIL' : 'ok  '} ${c.name}: ${r.hits.map((h) => `${h.event} ${h.gcs} ${h.at}ms`).join(', ') || 'no hits'}; updates [${r.updates}]${problems.length ? '  <- ' + problems.join('; ') : ''}`);
