@@ -11,7 +11,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Fixed
 - With a country policy endpoint (`mdcc_country_endpoint`), the runtime no longer sends a denied `gtag('consent','update')` while the lookup is pending. That update ended Google's `wait_for_update` window, so the first page view on every page left as refused (`gcs=G100`) even when the answer allowed measurement. The runtime now sends one update when the answer, an error or the timeout arrives.
 - `wait_for_update` is 2500 ms when an endpoint is set: the earlier 500 ms for the runtime to load plus the lookup's own 2000 ms limit. It stays 500 ms otherwise.
-- If the inline Consent Mode default is switched off or filtered to a grant, or something else on the page granted consent, the runtime still denies as soon as it loads, as before.
+- If the inline Consent Mode default is switched off or filtered to a grant, or another script granted consent through `dataLayer`, the runtime still denies as soon as it loads, as before.
 ## [1.11.0] - Unreleased
 
 Not on wordpress.org yet. The default rendering is unchanged: every new setting defaults to the earlier behavior. Plan and evidence: `docs/plan-popup-design-system.md`, `docs/STATE.md`.

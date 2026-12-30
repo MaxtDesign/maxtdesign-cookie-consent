@@ -391,8 +391,8 @@
         },
 
         // Which banner this visitor gets: 'optin' | 'optout' | 'none'. Always
-        // 'optin' under the 'optin' model and whenever the browser sends Global
-        // Privacy Control; 'optout' everywhere under the 'optout' model; under
+        // 'none' when the browser sends Global Privacy Control (denied, no banner);
+        // 'optin' under the 'optin' model; 'optout' everywhere under the 'optout' model; under
         // 'regional': EEA/UK/CH zones -> 'optin', Pacific (California) ->
         // 'optout', everyone else -> 'none'.
         bannerMode: bannerMode,
@@ -463,12 +463,14 @@
 
     // May the runtime stay silent while the country is pending? Only when the
     // page's inline default denied all four signals (window.mdccDenied, set by
-    // inject_gcm_default) and nothing else on the page has granted one since.
+    // inject_gcm_default) and no entry in dataLayer has granted one since.
     // Exactly 1: an element with that id must not count.
     function deniedSoFar() {
-        return window.mdccDenied === 1 && ![].some.call(window.dataLayer || [], function (entry) {
-            return entry && entry[0] === 'consent' && /"a\w+":"g/.test(JSON.stringify(entry[2]));
-        });
+        try {
+            return window.mdccDenied === 1 && ![].some.call(window.dataLayer || [], function (entry) {
+                return entry && entry[0] === 'consent' && /"a\w+":"g/.test(JSON.stringify(entry[2]));
+            });
+        } catch (e) { /* unreadable entry: not proven denied, so deny on load */ }
     }
 
     function init() {
@@ -514,9 +516,9 @@
             // Google's wait_for_update window and sends the first page view as
             // refused. Stay silent; resolveCountry() sends the one update.
             if (!endpoint || !deniedSoFar()) {
-                updateGCM({ analytics: false, ads: false });
+                updateGCM(effective);
             }
-            syncConsentAPI({ analytics: false, ads: false });
+            syncConsentAPI(effective);
             debug('Opt-in visitor, or country pending; consent denied');
         } else {
             syncConsentAPI(effective);
