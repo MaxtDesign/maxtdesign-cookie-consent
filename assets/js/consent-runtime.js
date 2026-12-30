@@ -71,7 +71,7 @@
         try {
             var xhr = new XMLHttpRequest();
             xhr.open('GET', endpoint, true);
-            xhr.timeout = 2000;
+            xhr.timeout = 2000; // part of WAIT_COUNTRY_MS in class-consent-manager.php
             xhr.onload = function () {
                 var mode;
                 try {
@@ -468,7 +468,7 @@
     function init() {
         // Only fire gtag('consent', 'update', ...) if the user has previously
         // made a choice. On a first-time visit there is no stored state, so we
-        // leave the inline default state (denied + wait_for_update:500) in
+        // leave the inline default state (denied + wait_for_update) in
         // place — this preserves GCM v2's wait window and avoids emitting a
         // redundant update:denied that short-circuits cookieless pings.
         //
@@ -503,9 +503,16 @@
             // granted (VPN, travel); the stricter of the two signals wins.
             // Under 'optin' the inline default is already denied, so this
             // path is skipped to keep 1.9.x behavior byte-identical.
-            updateGCM({ analytics: false, ads: false });
+            //
+            // Country lookup pending: any update, even a denied one, ends
+            // Google's wait_for_update window and sends the first page view as
+            // refused. window.mdccDenied says the inline default already
+            // denies, so stay silent; resolveCountry() sends the one update.
+            if (!endpoint || !window.mdccDenied) {
+                updateGCM({ analytics: false, ads: false });
+            }
             syncConsentAPI({ analytics: false, ads: false });
-            debug('Opt-in visitor without a stored choice; GCM denied');
+            debug('Opt-in visitor, or country pending; consent denied');
         } else {
             syncConsentAPI(effective);
             debug('No stored consent — letting inline default state ride');
